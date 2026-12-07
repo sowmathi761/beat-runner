@@ -215,6 +215,163 @@
       ctx.restore();
     }
 
+    _drawFinishGate(ctx, x, groundY, songTime, palette) {
+      ctx.save();
+      ctx.strokeStyle = "#32ff9a";
+      ctx.fillStyle = "rgba(50, 255, 154, 0.14)";
+      ctx.shadowColor = "#32ff9a";
+      ctx.shadowBlur = 22;
+      ctx.lineWidth = 4;
+
+      const gateH = 220;
+      ctx.fillRect(x - 16, groundY - gateH, 32, gateH);
+      ctx.strokeRect(x - 16, groundY - gateH, 32, gateH);
+
+      ctx.font = "900 18px 'Segoe UI', sans-serif";
+      ctx.fillStyle = "#32ff9a";
+      ctx.textAlign = "center";
+      ctx.fillText("FINISH", x, groundY - gateH - 14);
+      ctx.restore();
+    }
+
+    _drawBoss(ctx, entry, songTime, pulse, palette) {
+      const bx = WIDTH + 120 - entry * 270;
+      const by = 270 + Math.sin(songTime * 2.5) * 26;
+      ctx.save();
+      ctx.translate(bx, by);
+
+      // Outer rotating neon rings
+      ctx.strokeStyle = "#ff3b5c";
+      ctx.shadowColor = "#ff3b5c";
+      ctx.shadowBlur = 22;
+      ctx.lineWidth = 3;
+      ctx.save();
+      ctx.rotate(songTime * 1.8);
+      ctx.strokeRect(-58, -58, 116, 116);
+      ctx.restore();
+
+      ctx.save();
+      ctx.rotate(-songTime * 1.4);
+      ctx.strokeStyle = "#ffd447";
+      ctx.strokeRect(-44, -44, 88, 88);
+      ctx.restore();
+
+      // Core body
+      ctx.fillStyle = "#1d0718";
+      ctx.beginPath();
+      ctx.arc(0, 0, 38 + pulse * 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#ffd447";
+      ctx.stroke();
+
+      // Glowing cyber eye
+      ctx.fillStyle = "#ff3b5c";
+      ctx.beginPath();
+      ctx.arc(-8, 0, 14 + pulse * 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.font = "800 13px 'Segoe UI', sans-serif";
+      ctx.fillStyle = "#ffd447";
+      ctx.textAlign = "center";
+      ctx.fillText("BEAT OVERLORD", 0, -74);
+      ctx.restore();
+    }
+
+    _drawObstacle(ctx, obs, rect, songTime, pulse, palette, levelId) {
+      const { x, y, w, h } = rect;
+      ctx.save();
+
+      if (obs.type === "platform") {
+        // Hover platform
+        ctx.fillStyle = "rgba(0, 245, 255, 0.22)";
+        ctx.strokeStyle = "#00f5ff";
+        ctx.shadowColor = "#00f5ff";
+        ctx.shadowBlur = 16;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        // Thruster glows
+        ctx.fillStyle = "#ffd447";
+        ctx.fillRect(x + 18, y + h, 26, 4 + pulse * 3);
+        ctx.fillRect(x + w - 44, y + h, 26, 4 + pulse * 3);
+        ctx.restore();
+        return;
+      }
+
+      const isHigh = obs.type === "high" || obs.type === "moving_high" || obs.type === "boss_high";
+      const isMoving = obs.type === "moving_low" || obs.type === "moving_high" || obs.type === "moving_surge";
+      const isBossShot = obs.type === "boss_low" || obs.type === "boss_high";
+
+      const color = isBossShot
+        ? (isHigh ? "#ffd447" : "#ff3b5c")
+        : isMoving
+        ? "#b84dff"
+        : isHigh
+        ? "#ff2e97"
+        : "#00f5ff";
+
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 16 + pulse * 6;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.5;
+
+      if (isBossShot) {
+        // Blazing energy wave
+        ctx.fillStyle = isHigh ? "rgba(255, 212, 71, 0.28)" : "rgba(255, 59, 92, 0.28)";
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, 10);
+        ctx.fill();
+        ctx.stroke();
+
+        // Inner core line
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(x + 6, y + h * 0.45, w - 12, 5);
+      } else if (isHigh) {
+        // Overhead plasma gate with clear slide gap underneath
+        ctx.fillStyle = "rgba(255, 46, 151, 0.24)";
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        // Support tether to sky
+        ctx.strokeStyle = "rgba(255, 46, 151, 0.45)";
+        ctx.beginPath();
+        ctx.moveTo(x + w / 2, 0);
+        ctx.lineTo(x + w / 2, y);
+        ctx.stroke();
+
+        // Downward chevron icon
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "900 13px 'Segoe UI', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("▼ SLIDE", x + w / 2, y + h - 12);
+      } else {
+        // Low laser spike / cyber pylon
+        ctx.fillStyle = isMoving ? "rgba(184, 77, 255, 0.28)" : "rgba(0, 245, 255, 0.24)";
+        ctx.beginPath();
+        ctx.moveTo(x + w / 2, y);
+        ctx.lineTo(x + w, y + h);
+        ctx.lineTo(x, y + h);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Label in training or subtle cue
+        if (levelId === 1 || isMoving) {
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "900 12px 'Segoe UI', sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("▲", x + w / 2, y - 8);
+        }
+      }
+
+      ctx.restore();
+    }
+
     _drawRunner(ctx, x, y, sliding, onGround, songTime, accent, isGhost, invuln) {
       ctx.save();
       const baseColor = invuln ? "#ff6b8b" : "#00f5ff";
