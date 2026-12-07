@@ -59,7 +59,23 @@
     </header>
 
     <!-- Main Canvas Stage -->
+    <main class="stage-container">
       <canvas id="game-canvas" width="1280" height="720"></canvas>
+
+      <!-- Beat Indicator Overlay Strip (Integrated cleanly over canvas bottom-center) -->
+      <div id="beat-hud-indicator" class="beat-hud-indicator hidden" aria-hidden="true">
+        <div class="beat-pulse-ring" id="beat-pulse-ring"></div>
+        <span id="beat-timing-label" class="beat-timing-label">READY</span>
+      </div>
+
+      <!-- Level Transition Banner -->
+      <div id="transition-banner" class="transition-banner hidden">
+        <div class="transition-inner">
+          <p id="transition-subtitle" class="transition-subtitle">INITIALIZING SECTOR</p>
+          <h2 id="transition-title" class="transition-title">LEVEL 1</h2>
+        </div>
+      </div>
+
       <!-- STATE: MAIN MENU -->
       <section id="screen-menu" class="overlay-screen">
         <div class="panel menu-panel">
@@ -83,7 +99,118 @@
           </div>
         </div>
       </section>
+
+      <!-- STATE: LEVEL SELECTION -->
+      <section id="screen-levels" class="overlay-screen hidden">
+        <div class="panel levels-panel">
+          <div class="panel-header">
+            <div>
+              <p class="panel-kicker">SECTOR MATRIX</p>
+              <h2 class="panel-title">SELECT LEVEL</h2>
+            </div>
+            <button id="btn-levels-back" class="secondary-btn small-btn">← BACK</button>
+          </div>
+          <div id="levels-grid" class="levels-grid"></div>
+        </div>
+      </section>
+
+      <!-- STATE: PAUSED -->
+      <section id="screen-pause" class="overlay-screen hidden">
+        <div class="panel modal-panel">
+          <p class="panel-kicker">SYSTEM HALTED</p>
+          <h2 class="panel-title">PAUSED</h2>
+          <p class="modal-desc" id="pause-level-name">Level 1 — Rhythm Training</p>
+          <div class="modal-buttons">
+            <button id="btn-resume" class="primary-btn">▶ RESUME</button>
+            <button id="btn-pause-restart" class="secondary-btn">↻ RESTART LEVEL</button>
+            <button id="btn-pause-levels" class="secondary-btn">◈ LEVEL SELECT</button>
+            <button id="btn-pause-menu" class="ghost-btn">⌂ MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- STATE: LEVEL COMPLETED -->
+      <section id="screen-complete" class="overlay-screen hidden">
+        <div class="panel modal-panel">
+          <p class="panel-kicker neon-cyan">SECTOR CLEARED</p>
+          <h2 class="panel-title" id="complete-title">LEVEL COMPLETE!</h2>
+          <p class="modal-desc" id="complete-desc">Next sector unlocked.</p>
+          <div class="stats-grid">
+            <div class="stat-box"><span>SCORE</span><strong id="complete-score">0</strong></div>
+            <div class="stat-box"><span>MAX COMBO</span><strong id="complete-combo">x0</strong></div>
+            <div class="stat-box"><span>PERFECTS</span><strong id="complete-perfects">0</strong></div>
+            <div class="stat-box"><span>RANK</span><strong id="complete-rank">A</strong></div>
+          </div>
+          <div class="modal-buttons">
+            <button id="btn-next-level" class="primary-btn">NEXT LEVEL ▶</button>
+            <button id="btn-complete-replay" class="secondary-btn">↻ REPLAY</button>
+            <button id="btn-complete-levels" class="ghost-btn">◈ LEVEL SELECT</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- STATE: GAME OVER -->
+      <section id="screen-gameover" class="overlay-screen hidden">
+        <div class="panel modal-panel danger-panel">
+          <p class="panel-kicker neon-red">SIGNAL LOST</p>
+          <h2 class="panel-title">GAME OVER</h2>
+          <p class="modal-desc" id="gameover-reason">Your cyber-shield was depleted.</p>
+          <div class="stats-grid">
+            <div class="stat-box"><span>SCORE</span><strong id="gameover-score">0</strong></div>
+            <div class="stat-box"><span>PROGRESS</span><strong id="gameover-progress">0%</strong></div>
+            <div class="stat-box"><span>MAX COMBO</span><strong id="gameover-combo">x0</strong></div>
+            <div class="stat-box"><span>PERFECTS</span><strong id="gameover-perfects">0</strong></div>
+          </div>
+          <div class="modal-buttons">
+            <button id="btn-retry" class="primary-btn">↻ TRY AGAIN</button>
+            <button id="btn-gameover-levels" class="secondary-btn">◈ LEVEL SELECT</button>
+            <button id="btn-gameover-menu" class="ghost-btn">⌂ MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- STATE: FINAL VICTORY -->
+      <section id="screen-victory" class="overlay-screen hidden">
+        <div class="panel modal-panel victory-panel">
+          <p class="panel-kicker neon-gold">OVERLORD DEFEATED</p>
+          <h2 class="panel-title">BEAT MASTER!</h2>
+          <p class="modal-desc">
+            You conquered all 4 sectors and mastered the Ultimate Beat Challenge!
+          </p>
+          <div class="stats-grid">
+            <div class="stat-box"><span>FINAL SCORE</span><strong id="victory-score">0</strong></div>
+            <div class="stat-box"><span>TOTAL BEST</span><strong id="victory-total">0</strong></div>
+            <div class="stat-box"><span>MAX COMBO</span><strong id="victory-combo">x0</strong></div>
+            <div class="stat-box"><span>PERFECTS</span><strong id="victory-perfects">0</strong></div>
+          </div>
+          <div class="modal-buttons">
+            <button id="btn-victory-replay" class="primary-btn">↻ PLAY LEVEL 4 AGAIN</button>
+            <button id="btn-victory-levels" class="secondary-btn">◈ LEVEL SELECT</button>
+            <button id="btn-victory-menu" class="ghost-btn">⌂ MAIN MENU</button>
+          </div>
+        </div>
+      </section>
     </main>
+
+    <!-- Mobile & Clickable Touch Controls -->
+    <footer id="mobile-controls" class="mobile-controls hidden" aria-label="On-screen controls">
+      <button id="btn-touch-slide" class="touch-btn slide-touch" type="button">
+        <span class="touch-arrow">▼</span>
+        <span class="touch-text">SLIDE</span>
+        <span class="touch-key">↓</span>
+      </button>
+      <div class="touch-hint">TAP ON THE BEAT</div>
+      <button id="btn-touch-jump" class="touch-btn jump-touch" type="button">
+        <span class="touch-arrow">▲</span>
+        <span class="touch-text">JUMP</span>
+        <span class="touch-key">SPACE / ↑</span>
+      </button>
+    </footer>
   </div>
+
+  <script src="js/audio.js"></script>
+  <script src="js/levels.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/game.js"></script>
 </body>
 </html>
