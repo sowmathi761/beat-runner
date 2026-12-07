@@ -42,6 +42,187 @@
       this.beatFlash = 0;
     }
 
+    triggerBeatFlash() {
+      this.beatFlash = 1.0;
+    }
+
+    triggerShake(intensity = 10, duration = 0.25) {
+      this.shakeIntensity = intensity;
+      this.shakeTime = duration;
+    }
+
+    spawnParticles(x, y, color, count = 16, speed = 260) {
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const spd = speed * (0.45 + Math.random() * 0.75);
+        this.particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * spd,
+          vy: Math.sin(angle) * spd - 40,
+          life: 0.45 + Math.random() * 0.25,
+          maxLife: 0.7,
+          size: 3 + Math.random() * 4,
+          color,
+        });
+      }
+    }
+
+    addPopup(x, y, text, color = "#00f5ff") {
+      this.popups.push({
+        x,
+        y,
+        text,
+        color,
+        life: 0.85,
+        maxLife: 0.85,
+      });
+    }
+
+    addAfterimage(player) {
+      this.afterimages.push({
+        x: player.x,
+        y: player.y,
+        sliding: player.sliding,
+        onGround: player.onGround,
+        life: 0.18,
+        maxLife: 0.18,
+      });
+    }
+
+    updateEffects(dt) {
+      if (this.shakeTime > 0) this.shakeTime = Math.max(0, this.shakeTime - dt);
+      if (this.beatFlash > 0) this.beatFlash = Math.max(0, this.beatFlash - dt * 3.8);
+
+      for (let i = this.particles.length - 1; i >= 0; i--) {
+        const p = this.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 420 * dt;
+        p.life -= dt;
+        if (p.life <= 0) this.particles.splice(i, 1);
+      }
+
+      for (let i = this.popups.length - 1; i >= 0; i--) {
+        const pop = this.popups[i];
+        pop.y -= 52 * dt;
+        pop.life -= dt;
+        if (pop.life <= 0) this.popups.splice(i, 1);
+      }
+
+      for (let i = this.afterimages.length - 1; i >= 0; i--) {
+        this.afterimages[i].life -= dt;
+        if (this.afterimages[i].life <= 0) this.afterimages.splice(i, 1);
+      }
+    }
+
+    render(state) {
+      const ctx = this.ctx;
+      const { level, songTime, beatState, player, obstacles, isBossPhase, activeHint } = state;
+      const palette = level.palette;
+      const groundY = BeatLevels.GROUND_Y;
+      const hitX = BeatLevels.HIT_X;
+
+      ctx.save();
+
+      // Screen shake
+      if (this.shakeTime > 0) {
+        const mag = this.shakeIntensity * (this.shakeTime / 0.25);
+        ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+      }
+
+      // 1. Sky gradient
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
+      skyGrad.addColorStop(0, palette.skyTop);
+      skyGrad.addColorStop(1, palette.skyBottom);
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+      // 2. Beat-pulsing cyber sun
+      const beatFrac = beatState.beat - Math.floor(beatState.beat);
+      const pulse = Math.pow(1 - beatFrac, 2);
+      this._drawCyberSun(ctx, palette, pulse, isBossPhase);
+
+      // 3. Parallax skyline + equalizer glow
+      this._drawSkyline(ctx, this.farBuildings, beatState.dist * 0.14, groundY, "rgba(12, 16, 44, 0.72)", palette.accent, 0.22, pulse);
+      this._drawSkyline(ctx, this.nearBuildings, beatState.dist * 0.34, groundY, "rgba(16, 22, 56, 0.9)", palette.secondary, 0.38, pulse);
+
+      // 4. Perspective Neon Floor Grid
+      this._drawFloorGrid(ctx, groundY, beatState.dist, palette, pulse);
+
+      // 5. Beat Timing Indicator Track & Ring at Player Hit Zone
+      this._drawBeatIndicator(ctx, hitX, groundY, beatFrac, pulse, palette, level, songTime, obstacles, beatState.dist);
+
+      // 6. Finish Line Portal
+      const finishDist = level.timeline.distAtBeat(level.timeline.totalBeats);
+      const finishX = hitX + (finishDist - beatState.dist);
+      if (finishX > -120 && finishX < WIDTH + 120) {
+        this._drawFinishGate(ctx, finishX, groundY, songTime, palette);
+      }
+
+      // 7. Boss Overlord in Level 4 Climax
+      if (level.id === 4 && beatState.beat >= 96) {
+        const entry = Math.min(1, (beatState.beat - 96) / 6);
+        this._drawBoss(ctx, entry, songTime, pulse, palette);
+      }
+
+      // 8. Obstacles & Moving Platforms
+      for (let i = 0; i < obstacles.length; i++) {
+        const obs = obstacles[i];
+        const rect = BeatLevels.computeObstacleRect(obs, songTime, beatState.dist);
+        if (rect.x + rect.w < -120 || rect.x > WIDTH + 160) continue;
+        this._drawObstacle(ctx, obs, rect, songTime, pulse, palette, level.id);
+      }
+
+      // 9. Afterimages & Runner Character
+      for (let i = 0; i < this.afterimages.length; i++) {
+        const img = this.afterimages[i];
+        ctx.save();
+        ctx.globalAlpha = (img.life / img.maxLife) * 0.28;
+        this._drawRunner(ctx, img.x, img.y, img.sliding, img.onGround, songTime, palette.accent, true);
+        ctx.restore();
+      }
+
+      const blinkSkip = player.invulnTimer > 0 && Math.floor(songTime * 18) % 2 === 0;
+      if (!blinkSkip) {
+        this._drawRunner(ctx, player.x, player.y, player.sliding, player.onGround, songTime, palette.accent, false, player.invulnTimer > 0);
+      }
+
+      // 10. Particles & Floating Popups
+      for (let i = 0; i < this.particles.length; i++) {
+        const p = this.particles[i];
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      for (let i = 0; i < this.popups.length; i++) {
+        const pop = this.popups[i];
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, pop.life / pop.maxLife);
+        ctx.font = "900 20px 'Segoe UI', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = pop.color;
+        ctx.shadowColor = pop.color;
+        ctx.shadowBlur = 12;
+        ctx.fillText(pop.text, pop.x, pop.y);
+        ctx.restore();
+      }
+
+      // 11. On-screen tutorial or tempo alert banner
+      if (activeHint) {
+        this._drawHintBanner(ctx, activeHint, palette, pulse);
+      }
+
+      ctx.restore();
+    }
+
     _drawCyberSun(ctx, palette, pulse, isBoss) {
       const cx = WIDTH * 0.68;
       const cy = 225;
@@ -474,6 +655,31 @@
       ctx.restore();
     }
 
+    _drawHintBanner(ctx, text, palette, pulse) {
+      ctx.save();
+      ctx.font = "800 17px 'Segoe UI', sans-serif";
+      const metrics = ctx.measureText(text);
+      const boxW = Math.min(WIDTH - 80, metrics.width + 52);
+      const boxX = (WIDTH - boxW) / 2;
+      const boxY = 76;
+
+      ctx.fillStyle = "rgba(8, 12, 32, 0.84)";
+      ctx.strokeStyle = palette.accent;
+      ctx.shadowColor = palette.accent;
+      ctx.shadowBlur = 14 + pulse * 6;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(boxX, boxY, boxW, 40, 20);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, WIDTH / 2, boxY + 20);
+      ctx.restore();
+    }
   }
+
   global.BeatRenderer = BeatRenderer;
 })(window);
