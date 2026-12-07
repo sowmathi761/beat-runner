@@ -8,8 +8,57 @@
 </head>
 <body>
   <div id="app" class="app-shell">
-  <div id="app" class="app-shell">
-    <main class="stage-container">
+    <!-- Top HUD -->
+    <header id="hud" class="hud hidden" aria-label="Game HUD">
+      <div class="hud-group hud-left">
+        <div class="hud-badge level-badge">
+          <span class="hud-label">LEVEL</span>
+          <span id="hud-level" class="hud-value">1 · RHYTHM TRAINING</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label">SCORE</span>
+          <span id="hud-score" class="hud-value neon-cyan">0</span>
+          <span id="hud-target-wrap" class="hud-sub hidden">/ <span id="hud-target">0</span></span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label">COMBO</span>
+          <span id="hud-combo" class="hud-value neon-pink">x0</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-center">
+        <div class="progress-wrap">
+          <div class="progress-meta">
+            <span class="hud-label">TRACK PROGRESS</span>
+            <span id="hud-time" class="hud-time">00:45</span>
+          </div>
+          <div class="progress-bar-bg">
+            <div id="hud-progress-fill" class="progress-bar-fill"></div>
+          </div>
+        </div>
+        <div class="beat-pill" id="hud-beat-pill">
+          <span class="beat-dot" id="hud-beat-dot"></span>
+          <span id="hud-bpm">100 BPM</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-right">
+        <div class="health-wrap">
+          <span class="hud-label">SHIELD</span>
+          <div class="health-bar-bg">
+            <div id="hud-health-fill" class="health-bar-fill"></div>
+          </div>
+          <span id="hud-health-text" class="hud-health-text">4/4</span>
+        </div>
+        <div class="hud-actions">
+          <button id="btn-mute" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+          <button id="btn-restart" class="hud-btn" title="Restart (R)">↻ RESTART</button>
+          <button id="btn-pause" class="hud-btn" title="Pause (ESC)">❚❚ PAUSE</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Canvas Stage -->
       <canvas id="game-canvas" width="1280" height="720"></canvas>
       <!-- STATE: MAIN MENU -->
       <section id="screen-menu" class="overlay-screen">
