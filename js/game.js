@@ -448,8 +448,71 @@
       this.player.slideTimer = SLIDE_DURATION;
     }
 
-    _judgeTimingAction() {}
-    _awardClear() {}
+    _judgeTimingAction(action) {
+      let bestObs = null;
+      let bestDelta = Infinity;
+
+      for (let i = 0; i < this.level.obstacles.length; i++) {
+        const obs = this.level.obstacles[i];
+        if (obs.judged || obs.hit) continue;
+
+        const isJumpTarget =
+          obs.type === "low" ||
+          obs.type === "moving_low" ||
+          obs.type === "moving_surge" ||
+          obs.type === "boss_low" ||
+          obs.type === "platform";
+        const isSlideTarget =
+          obs.type === "high" ||
+          obs.type === "moving_high" ||
+          obs.type === "boss_high";
+
+        if ((action === "jump" && !isJumpTarget) || (action === "slide" && !isSlideTarget)) {
+          continue;
+        }
+
+        const delta = Math.abs(obs.targetTime - this.songTime);
+        if (delta <= this.level.goodWindow && delta < bestDelta) {
+          bestDelta = delta;
+          bestObs = obs;
+        }
+      }
+
+      if (!bestObs) return;
+      bestObs.judged = true;
+
+      if (bestDelta <= this.level.perfectWindow) {
+        bestObs.perfectTiming = true;
+        this.dom.beatTimingLabel.textContent = "PERFECT!";
+        this.dom.beatTimingLabel.style.color = "#ffd447";
+      } else {
+        bestObs.perfectTiming = false;
+        this.dom.beatTimingLabel.textContent = "GOOD";
+        this.dom.beatTimingLabel.style.color = "#00f5ff";
+      }
+    }
+
+    _awardClear(obs) {
+      if (obs.cleared || obs.hit) return;
+      obs.cleared = true;
+
+      let pts = 10;
+      this.combo += 1;
+      this.maxCombo = Math.max(this.maxCombo, this.combo);
+
+      if (obs.perfectTiming) {
+        pts += 20;
+        this.perfectCount += 1;
+        this.audio.playPerfect();
+        this.renderer.spawnParticles(this.player.x, this.player.y - 46, "#ffd447", 20, 300);
+        this.renderer.addPopup(this.player.x + 20, this.player.y - 98, `PERFECT! +${pts}`, "#ffd447");
+      } else {
+        this.renderer.addPopup(this.player.x + 15, this.player.y - 88, `+${pts}`, "#00f5ff");
+      }
+
+      this.score += pts;
+    }
+
     _loop(now) {
       const rawDt = (now - this.lastFrameTime) / 1000;
       this.lastFrameTime = now;
@@ -712,7 +775,30 @@
       }
     }
 
-    _updateHud() {}
+    _updateHud(beatState) {
+      this.dom.hudScore.textContent = this.score;
+      this.dom.hudCombo.textContent = `x${this.combo}`;
+      this.dom.hudBpm.textContent = `${beatState.bpm} BPM`;
+
+      const progress = Math.min(1, Math.max(0, beatState.beat / this.level.timeline.totalBeats));
+      this.dom.hudProgressFill.style.width = `${(progress * 100).toFixed(1)}%`;
+
+      const remaining = Math.max(0, this.level.timeline.totalDuration - this.songTime);
+      if (!this.level.strictTimer) {
+        const mins = Math.floor(remaining / 60);
+        const secs = Math.floor(remaining % 60);
+        this.dom.hudTime.textContent = `TRAINING · ${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+      } else {
+        const mins = Math.floor(remaining / 60);
+        const secs = Math.floor(remaining % 60);
+        this.dom.hudTime.textContent = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+      }
+
+      const hpPct = (this.hp / this.level.maxHp) * 100;
+      this.dom.hudHealthFill.style.width = `${hpPct}%`;
+      this.dom.hudHealthText.textContent = `${this.hp}/${this.level.maxHp}`;
+    }
+
     _handleLevelFinish() {}
     _triggerGameOver() {}
   }
