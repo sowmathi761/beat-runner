@@ -84,6 +84,133 @@
       return 440 * Math.pow(2, (midi - 69) / 12);
     }
 
+    /**
+     * Driven directly by the game's beat clock so audio and visuals never drift.
+     * @param {number} beatFloat Current continuous beat index (0, 1, 2...)
+     * @param {number} levelId 1..4
+     * @param {boolean} isBossPhase True during Level 4 climax
+     */
+    updateMusic(beatFloat, levelId, isBossPhase) {
+      if (this.muted || !this.ensureContext()) return;
+      const step = Math.floor(beatFloat * 4); // 16th-note grid (4 steps per beat)
+      if (step <= this.lastStep) return;
+      this.lastStep = step;
+
+      const sub = step % 16; // 1 bar = 4 beats = 16 steps
+      const theme = this.levelThemes[levelId] || this.levelThemes[1];
+      const now = this.ctx.currentTime;
+
+      // Kick on every beat (0, 4, 8, 12) + extra syncopation in L3/L4
+      if (sub % 4 === 0 || (levelId >= 3 && sub === 14) || (isBossPhase && sub === 6)) {
+        this._playKick(now, isBossPhase ? 0.58 : 0.48);
+      }
+
+      // Snare / Clap on beats 2 and 4 (steps 4 and 12)
+      if (sub === 4 || sub === 12) {
+        this._playSnare(now, levelId >= 3 ? 0.24 : 0.18);
+      }
+
+      // Hi-hats
+      if (levelId === 1) {
+        if (sub % 4 === 2) this._playHat(now, 0.06);
+      } else if (levelId === 2) {
+        if (sub % 2 === 0) this._playHat(now, sub % 4 === 2 ? 0.09 : 0.04);
+      } else {
+        this._playHat(now, sub % 2 === 0 ? 0.08 : 0.04);
+      }
+
+      // Driving synth bass on 8th notes
+      if (sub % 2 === 0) {
+        const bassIdx = Math.floor(sub / 2) % theme.bass.length;
+        const bassNote = theme.bass[bassIdx] + (isBossPhase && sub >= 8 ? 2 : 0);
+        this._playBass(now, this.midiToFreq(bassNote), 0.16, levelId >= 3 ? 0.19 : 0.14);
+      }
+
+      // Neon lead arp
+      if (levelId === 1 ? sub % 4 === 0 : sub % 2 === 0) {
+        const leadIdx = (Math.floor(step / 2)) % theme.lead.length;
+        const leadNote = theme.lead[leadIdx] + (isBossPhase ? 12 : 0);
+        this._playLead(now, this.midiToFreq(leadNote), theme.wave, 0.13, 0.075);
+      }
+    }
+
+    _playKick(time, gainVal) {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(145, time);
+      osc.frequency.exponentialRampToValueAtTime(38, time + 0.12);
+      gain.gain.setValueAtTime(gainVal, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.15);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(time);
+      osc.stop(time + 0.16);
+    }
+
+    _playSnare(time, gainVal) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = "highpass";
+      filter.frequency.value = 1100;
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(gainVal, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.12);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterGain);
+      src.start(time);
+      src.stop(time + 0.13);
+    }
+
+    _playHat(time, gainVal) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = "highpass";
+      filter.frequency.value = 5500;
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(gainVal, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.045);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterGain);
+      src.start(time);
+      src.stop(time + 0.05);
+    }
+
+    _playBass(time, freq, duration, gainVal) {
+      const osc = this.ctx.createOscillator();
+      const filter = this.ctx.createBiquadFilter();
+      const gain = this.ctx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(freq, time);
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(620, time);
+      filter.frequency.exponentialRampToValueAtTime(220, time + duration);
+      gain.gain.setValueAtTime(gainVal, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + duration);
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(time);
+      osc.stop(time + duration + 0.01);
+    }
+
+    _playLead(time, freq, wave, duration, gainVal) {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = wave;
+      osc.frequency.setValueAtTime(freq, time);
+      gain.gain.setValueAtTime(gainVal, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + duration);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(time);
+      osc.stop(time + duration + 0.01);
+    }
+
   }
   global.BeatAudioEngine = BeatAudioEngine;
 })(window);
