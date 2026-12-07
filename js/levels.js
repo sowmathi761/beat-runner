@@ -162,6 +162,72 @@
   }
 
   // ================= LEVEL 2: BEAT CHALLENGE =================
+  function buildLevel2() {
+    const totalBeats = 108;
+    const timeline = buildTimeline(
+      [{ startBeat: 0, bpm: 120, speed: 475 }],
+      totalBeats
+    );
+
+    const chart = [
+      { beat: 6, type: "low", hint: "SPEED UP! 120 BPM SECTOR" },
+      { beat: 10, type: "high" },
+      { beat: 14, type: "low" },
+      { beat: 18, type: "high" },
+      // Introduce moving blockers
+      { beat: 23, type: "moving_low", amp: 34, hint: "WATCH OUT: MOVING BLOCKER DRONES!" },
+      { beat: 27, type: "high" },
+      { beat: 31, type: "moving_high", amp: 30 },
+      { beat: 35, type: "low" },
+      // Alternating rapid jump/slide patterns
+      { beat: 40, type: "low" },
+      { beat: 42.5, type: "high" },
+      { beat: 45, type: "low" },
+      { beat: 47.5, type: "high" },
+      // Moving surge blocker
+      { beat: 53, type: "moving_surge", hint: "SURGE BLOCKER! TIME THE BEAT!" },
+      { beat: 57, type: "high" },
+      { beat: 61, type: "moving_low", amp: 38 },
+      { beat: 64, type: "high" },
+      { beat: 68, type: "low" },
+      { beat: 71, type: "moving_high", amp: 34 },
+      { beat: 75, type: "low" },
+      { beat: 77.5, type: "high" },
+      { beat: 80, type: "moving_low", amp: 40 },
+      { beat: 83, type: "high" },
+      { beat: 86, type: "low" },
+      { beat: 89, type: "moving_surge" },
+      { beat: 93, type: "high" },
+      { beat: 96, type: "low" },
+      { beat: 99, type: "high" },
+      { beat: 102, type: "low" },
+    ];
+
+    return {
+      id: 2,
+      name: "Beat Challenge",
+      subtitle: "Faster Tempo & Moving Blockers",
+      difficulty: "MEDIUM",
+      description: "Increased speed at 120 BPM with oscillating drone blockers and alternating jump-slide sequences.",
+      maxHp: 3,
+      strictTimer: true,
+      targetScore: 0,
+      perfectWindow: 0.125,
+      goodWindow: 0.21,
+      palette: {
+        skyTop: "#0d0826",
+        skyBottom: "#2a1259",
+        accent: "#b84dff",
+        secondary: "#00f5ff",
+        grid: "rgba(184, 77, 255, 0.24)",
+      },
+      timeline,
+      tutorials: [],
+      obstacles: createObstacles(chart, timeline),
+    };
+  }
+
+  // ================= LEVEL 3: RHYTHM RUSH =================
   function computeObstacleRect(obs, songTime, currentDist) {
     let baseX = HIT_X + (obs.targetDist - currentDist);
     const distFromPlayer = baseX - PLAYER_X;
