@@ -42,13 +42,6 @@
       this.beatFlash = 0;
     }
 
-    renderBackgroundOnly(palette, dist, beatFrac) {
-      const ctx = this.ctx;
-      const pulse = Math.pow(1 - beatFrac, 2);
-      this._drawCyberSun(ctx, palette, pulse, false);
-      this._drawSkyline(ctx, this.farBuildings, dist * 0.14, BeatLevels.GROUND_Y, "rgba(12,16,44,0.72)", palette.accent, 0.22, pulse);
-      this._drawFloorGrid(ctx, BeatLevels.GROUND_Y, dist, palette, pulse);
-    }
     _drawCyberSun(ctx, palette, pulse, isBoss) {
       const cx = WIDTH * 0.68;
       const cy = 225;
@@ -159,6 +152,168 @@
       ctx.moveTo(0, groundY);
       ctx.lineTo(WIDTH, groundY);
       ctx.stroke();
+      ctx.restore();
+    }
+
+    _drawBeatIndicator(ctx, hitX, groundY, beatFrac, pulse, palette, level, songTime, obstacles, dist) {
+      ctx.save();
+
+      // Subtle vertical hit beam behind runner
+      const beamGrad = ctx.createLinearGradient(hitX, 150, hitX, groundY);
+      beamGrad.addColorStop(0, "rgba(0,0,0,0)");
+      beamGrad.addColorStop(1, "rgba(0, 245, 255, " + (0.14 + pulse * 0.16) + ")");
+      ctx.fillStyle = beamGrad;
+      ctx.fillRect(hitX - 24, 150, 48, groundY - 150);
+
+      // Beat target ring at runner feet / ground lane
+      const laneY = groundY + 46;
+      ctx.strokeStyle = "rgba(255,255,255,0.16)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, laneY);
+      ctx.lineTo(WIDTH, laneY);
+      ctx.stroke();
+
+      // Converging ring on the beat
+      const ringR = 16 + (1 - beatFrac) * 20;
+      ctx.strokeStyle = pulse > 0.55 ? "#ffd447" : palette.accent;
+      ctx.lineWidth = 3;
+      ctx.shadowColor = ctx.strokeStyle;
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(hitX, laneY, 17, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.globalAlpha = 0.55;
+      ctx.beginPath();
+      ctx.arc(hitX, laneY, ringR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.globalAlpha = 0.85;
+      ctx.font = "800 10px 'Segoe UI', sans-serif";
+      ctx.fillStyle = pulse > 0.55 ? "#ffd447" : palette.accent;
+      ctx.textAlign = "center";
+      ctx.fillText("BEAT", hitX, laneY + 34);
+
+      // Approaching beat ticks along the lower beat rail
+      ctx.globalAlpha = 0.9;
+      for (let i = 0; i < obstacles.length; i++) {
+        const obs = obstacles[i];
+        if (obs.type === "platform") continue;
+        const ox = hitX + (obs.targetDist - dist);
+        if (ox < hitX - 40 || ox > WIDTH + 30) continue;
+        const isHigh = obs.type === "high" || obs.type === "moving_high" || obs.type === "boss_high";
+        const markerColor = isHigh ? "#ff2e97" : "#00f5ff";
+        ctx.fillStyle = markerColor;
+        ctx.shadowColor = markerColor;
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(ox, laneY, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    _drawRunner(ctx, x, y, sliding, onGround, songTime, accent, isGhost, invuln) {
+      ctx.save();
+      const baseColor = invuln ? "#ff6b8b" : "#00f5ff";
+      const suitColor = isGhost ? accent : "#101a3c";
+
+      if (sliding) {
+        // Sliding hitbox: width 62, height 40, anchored at (x - 31, y - 40)
+        ctx.translate(x, y);
+        ctx.shadowColor = "#ff2e97";
+        ctx.shadowBlur = isGhost ? 4 : 16;
+
+        // Torso reclined
+        ctx.fillStyle = suitColor;
+        ctx.strokeStyle = "#ff2e97";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(-28, -32, 54, 24, 10);
+        ctx.fill();
+        ctx.stroke();
+
+        // Helmet & Visor
+        ctx.beginPath();
+        ctx.arc(-18, -28, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#00f5ff";
+        ctx.fillRect(-14, -31, 10, 5);
+
+        // Extended slide leg
+        ctx.strokeStyle = "#00f5ff";
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(14, -14);
+        ctx.lineTo(32, -8);
+        ctx.stroke();
+      } else {
+        // Standing / Jumping runner anchored at bottom-center (x, y)
+        const stride = onGround ? Math.sin(songTime * 16) : 0.65;
+        const bob = onGround ? Math.abs(Math.cos(songTime * 16)) * 4 : 0;
+
+        ctx.translate(x, y - bob);
+        ctx.shadowColor = baseColor;
+        ctx.shadowBlur = isGhost ? 4 : 16;
+
+        // Back leg
+        ctx.strokeStyle = "#ff2e97";
+        ctx.lineWidth = 6;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-4, -36);
+        ctx.lineTo(-4 - stride * 15, -18);
+        ctx.lineTo(-8 - stride * 18, -3);
+        ctx.stroke();
+
+        // Front leg
+        ctx.strokeStyle = baseColor;
+        ctx.beginPath();
+        ctx.moveTo(4, -36);
+        ctx.lineTo(4 + stride * 15, -18);
+        ctx.lineTo(6 + stride * 18, -3);
+        ctx.stroke();
+
+        // Flowing neon scarf
+        if (!isGhost) {
+          ctx.strokeStyle = "#ff2e97";
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(-6, -64);
+          ctx.quadraticCurveTo(-24, -68 + Math.sin(songTime * 18) * 6, -38, -56 + Math.cos(songTime * 14) * 5);
+          ctx.stroke();
+        }
+
+        // Torso
+        ctx.fillStyle = suitColor;
+        ctx.strokeStyle = baseColor;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(-13, -66, 26, 34, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        // Head & glowing visor
+        ctx.beginPath();
+        ctx.arc(2, -77, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#ffd447";
+        ctx.fillRect(3, -81, 11, 5);
+
+        // Pumping arm
+        ctx.strokeStyle = baseColor;
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(2, -58);
+        ctx.lineTo(14 - stride * 10, -44);
+        ctx.stroke();
+      }
+
       ctx.restore();
     }
 
