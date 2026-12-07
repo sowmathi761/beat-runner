@@ -129,6 +129,148 @@
       };
     }
 
+    _bindEvents() {
+      // Main Menu
+      document.getElementById("btn-play").addEventListener("click", () => {
+        this.audio.ensureContext();
+        const startIdx = Math.min(this.saveData.unlockedLevel - 1, this.levels.length - 1);
+        this.startLevel(startIdx);
+      });
+
+      document.getElementById("btn-level-select").addEventListener("click", () => {
+        this.audio.ensureContext();
+        this._renderLevelCards();
+        this._setState(STATES.LEVEL_SELECT);
+      });
+
+      document.getElementById("btn-levels-back").addEventListener("click", () => {
+        this._setState(STATES.MENU);
+      });
+
+      // Mute toggles
+      const handleMute = () => {
+        this.audio.ensureContext();
+        this.audio.toggleMute();
+        this._syncMuteButtons();
+      };
+      this.dom.btnMute.addEventListener("click", handleMute);
+      this.dom.btnMenuMute.addEventListener("click", handleMute);
+
+      // HUD Buttons
+      document.getElementById("btn-pause").addEventListener("click", () => this.togglePause());
+      document.getElementById("btn-restart").addEventListener("click", () => this.restartLevel());
+
+      // Pause Screen
+      document.getElementById("btn-resume").addEventListener("click", () => this.togglePause());
+      document.getElementById("btn-pause-restart").addEventListener("click", () => this.restartLevel());
+      document.getElementById("btn-pause-levels").addEventListener("click", () => {
+        this._renderLevelCards();
+        this._setState(STATES.LEVEL_SELECT);
+      });
+      document.getElementById("btn-pause-menu").addEventListener("click", () => this._setState(STATES.MENU));
+
+      // Complete Screen
+      document.getElementById("btn-next-level").addEventListener("click", () => {
+        const nextIdx = Math.min(this.currentLevelIdx + 1, this.levels.length - 1);
+        this.startLevel(nextIdx);
+      });
+      document.getElementById("btn-complete-replay").addEventListener("click", () => this.restartLevel());
+      document.getElementById("btn-complete-levels").addEventListener("click", () => {
+        this._renderLevelCards();
+        this._setState(STATES.LEVEL_SELECT);
+      });
+
+      // Game Over Screen
+      document.getElementById("btn-retry").addEventListener("click", () => this.restartLevel());
+      document.getElementById("btn-gameover-levels").addEventListener("click", () => {
+        this._renderLevelCards();
+        this._setState(STATES.LEVEL_SELECT);
+      });
+      document.getElementById("btn-gameover-menu").addEventListener("click", () => this._setState(STATES.MENU));
+
+      // Final Victory Screen
+      document.getElementById("btn-victory-replay").addEventListener("click", () => this.startLevel(3));
+      document.getElementById("btn-victory-levels").addEventListener("click", () => {
+        this._renderLevelCards();
+        this._setState(STATES.LEVEL_SELECT);
+      });
+      document.getElementById("btn-victory-menu").addEventListener("click", () => this._setState(STATES.MENU));
+
+      // Keyboard Controls
+      window.addEventListener("keydown", (e) => {
+        if (["Space", "ArrowUp", "ArrowDown"].includes(e.code)) {
+          e.preventDefault();
+        }
+        this.audio.ensureContext();
+
+        if (e.code === "Escape") {
+          if (this.state === STATES.PLAYING || this.state === STATES.PAUSED) {
+            this.togglePause();
+          }
+          return;
+        }
+
+        if (e.code === "KeyR" && !e.repeat) {
+          if (
+            this.state === STATES.PLAYING ||
+            this.state === STATES.PAUSED ||
+            this.state === STATES.GAME_OVER ||
+            this.state === STATES.LEVEL_COMPLETE
+          ) {
+            this.restartLevel();
+          }
+          return;
+        }
+
+        if (this.state !== STATES.PLAYING) return;
+
+        if ((e.code === "Space" || e.code === "ArrowUp") && !e.repeat) {
+          this.triggerJump();
+        } else if (e.code === "ArrowDown") {
+          this.keys.down = true;
+          if (!e.repeat) this.triggerSlide();
+        }
+      });
+
+      window.addEventListener("keyup", (e) => {
+        if (e.code === "ArrowDown") {
+          this.keys.down = false;
+        }
+      });
+
+      // Mobile / On-Screen Clickable Controls
+      const bindTouchBtn = (btn, onPress, onRelease) => {
+        btn.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          this.audio.ensureContext();
+          btn.classList.add("pressed");
+          onPress();
+        });
+        const release = () => {
+          btn.classList.remove("pressed");
+          if (onRelease) onRelease();
+        };
+        btn.addEventListener("pointerup", release);
+        btn.addEventListener("pointercancel", release);
+        btn.addEventListener("pointerleave", release);
+      };
+
+      bindTouchBtn(this.dom.btnTouchJump, () => {
+        if (this.state === STATES.PLAYING) this.triggerJump();
+      });
+
+      bindTouchBtn(
+        this.dom.btnTouchSlide,
+        () => {
+          this.slideHoldTouch = true;
+          if (this.state === STATES.PLAYING) this.triggerSlide();
+        },
+        () => {
+          this.slideHoldTouch = false;
+        }
+      );
+    }
+
     _loadSave() {
       const fallback = { unlockedLevel: 1, bestScores: { 1: 0, 2: 0, 3: 0, 4: 0 } };
       try {
@@ -269,6 +411,45 @@
       }
     }
 
+    triggerJump() {
+      this.jumpBufferTimer = 0.13;
+      this._tryConsumeJump();
+    }
+
+    triggerSlide() {
+      this.slideBufferTimer = 0.13;
+      if (!this.player.onGround && this.player.vy < FAST_DROP_VEL) {
+        this.player.vy = FAST_DROP_VEL;
+      }
+      this._tryConsumeSlide();
+    }
+
+    _tryConsumeJump() {
+      if (this.jumpBufferTimer <= 0 || !this.player.onGround) return;
+      this.jumpBufferTimer = 0;
+      this.player.sliding = false;
+      this.player.slideTimer = 0;
+      this.player.onGround = false;
+      this.player.vy = JUMP_VEL;
+
+      this.audio.playJump();
+      this.renderer.spawnParticles(this.player.x, this.player.y, "#00f5ff", 10, 180);
+      this._judgeTimingAction("jump");
+    }
+
+    _tryConsumeSlide() {
+      if (this.slideBufferTimer <= 0 || !this.player.onGround) return;
+      this.slideBufferTimer = 0;
+      if (!this.player.sliding) {
+        this.audio.playSlide();
+        this._judgeTimingAction("slide");
+      }
+      this.player.sliding = true;
+      this.player.slideTimer = SLIDE_DURATION;
+    }
+
+    _judgeTimingAction() {}
+    _updateHud() {}
     _loop(now) { requestAnimationFrame((ts) => this._loop(ts)); }
   }
   window.addEventListener("DOMContentLoaded", () => { global.beatRunnerGame = new BeatRunnerGame(); });
