@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Beat Runner (G0351) — Neon Rhythm Runner</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+  <div id="app" class="app-shell">
+    <main class="stage-container">
+      <canvas id="game-canvas" width="1280" height="720"></canvas>
+      <!-- STATE: MAIN MENU -->
+      <section id="screen-menu" class="overlay-screen">
+        <div class="panel menu-panel">
+          <div class="game-tag">G0351 · NEON RHYTHM EDITION</div>
+          <h1 class="game-title">BEAT<span>RUNNER</span></h1>
+          <p class="game-subtitle">
+            Sync your reflexes to the cybernetic pulse. Jump over laser pylons, slide beneath plasma gates, and master four escalating rhythm sectors.
+          </p>
+
+          <div class="menu-buttons">
+            <button id="btn-play" class="primary-btn">▶ START RUN</button>
+            <button id="btn-level-select" class="secondary-btn">◈ LEVEL SELECT</button>
+            <button id="btn-menu-mute" class="secondary-btn">🔊 SOUND: ON</button>
+          </div>
+
+          <div class="controls-legend">
+            <div class="legend-item"><kbd>SPACE</kbd> / <kbd>↑</kbd> <span>Jump</span></div>
+            <div class="legend-item"><kbd>↓</kbd> <span>Slide / Fast-Drop</span></div>
+            <div class="legend-item"><kbd>ESC</kbd> <span>Pause</span></div>
+            <div class="legend-item"><kbd>R</kbd> <span>Restart</span></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
