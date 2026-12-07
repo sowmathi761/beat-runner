@@ -449,8 +449,272 @@
     }
 
     _judgeTimingAction() {}
+    _awardClear() {}
+    _loop(now) {
+      const rawDt = (now - this.lastFrameTime) / 1000;
+      this.lastFrameTime = now;
+      const dt = Math.min(0.05, Math.max(0.001, rawDt));
+
+      if (this.state === STATES.PLAYING) {
+        this._updatePlaying(dt);
+      } else {
+        this.menuBgTime += dt;
+        this.renderer.updateEffects(dt);
+        this._renderIdleOrCurrent();
+      }
+
+      requestAnimationFrame((ts) => this._loop(ts));
+    }
+
+    _renderIdleOrCurrent() {
+      if (
+        this.state === STATES.PAUSED ||
+        this.state === STATES.LEVEL_COMPLETE ||
+        this.state === STATES.GAME_OVER ||
+        this.state === STATES.VICTORY
+      ) {
+        const beatState = this.level.timeline.getStateAtTime(this.songTime);
+        this.renderer.render({
+          level: this.level,
+          songTime: this.songTime,
+          beatState,
+          player: this.player,
+          obstacles: this.level.obstacles,
+          isBossPhase: beatState.isBoss,
+          activeHint: null,
+        });
+      } else {
+        // Animated cyber-city backdrop on Main Menu / Level Select
+        const previewLevel = this.levels[0];
+        const beatState = previewLevel.timeline.getStateAtTime(this.menuBgTime);
+        this.renderer.render({
+          level: previewLevel,
+          songTime: this.menuBgTime,
+          beatState,
+          player: {
+            x: BeatLevels.PLAYER_X,
+            y: BeatLevels.GROUND_Y,
+            sliding: false,
+            onGround: true,
+            invulnTimer: 0,
+          },
+          obstacles: [],
+          isBossPhase: false,
+          activeHint: null,
+        });
+      }
+    }
+
+    _updatePlaying(dt) {
+      if (this.transitionTimer > 0) {
+        this.transitionTimer -= dt;
+        if (this.transitionTimer <= 0) {
+          this.dom.transitionBanner.classList.add("hidden");
+        }
+      }
+
+      this.songTime += dt;
+      const beatState = this.level.timeline.getStateAtTime(this.songTime);
+
+      // Detect tempo shift in Level 4
+      if (beatState.segmentIndex !== this.lastSegmentIdx) {
+        this.lastSegmentIdx = beatState.segmentIndex;
+        if (beatState.label) {
+          this.tempoAlertText = beatState.label;
+          this.tempoAlertTimer = 3.0;
+          this.audio.playTempoShift();
+          this.renderer.triggerShake(8, 0.2);
+        }
+      }
+      if (this.tempoAlertTimer > 0) {
+        this.tempoAlertTimer -= dt;
+      }
+
+      // Music & Beat pulse
+      this.audio.updateMusic(beatState.beat, this.level.id, beatState.isBoss);
+      const beatInt = Math.floor(beatState.beat);
+      if (beatInt > this.lastBeatInt) {
+        this.lastBeatInt = beatInt;
+        this.renderer.triggerBeatFlash();
+        this.dom.hudBeatPill.classList.add("pulse");
+        this.dom.beatHudIndicator.classList.add("on-beat");
+        setTimeout(() => {
+          this.dom.hudBeatPill.classList.remove("pulse");
+          this.dom.beatHudIndicator.classList.remove("on-beat");
+        }, 110);
+      }
+
+      // Input buffers
+      if (this.jumpBufferTimer > 0) this.jumpBufferTimer -= dt;
+      if (this.slideBufferTimer > 0) this.slideBufferTimer -= dt;
+      if (this.player.invulnTimer > 0) this.player.invulnTimer -= dt;
+
+      // Update player vertical & slide physics
+      const prevY = this.player.y;
+      if (!this.player.onGround) {
+        this.player.vy += GRAVITY * dt;
+        this.player.y += this.player.vy * dt;
+      }
+
+      let landedOnSurface = false;
+      let groundLevel = BeatLevels.GROUND_Y;
+
+      // Check hover platforms (one-way landing from above)
+      const pLeft = this.player.x - 16;
+      const pRight = this.player.x + 16;
+      for (let i = 0; i < this.level.obstacles.length; i++) {
+        const obs = this.level.obstacles[i];
+        if (obs.type !== "platform") continue;
+        const rect = BeatLevels.computeObstacleRect(obs, this.songTime, beatState.dist);
+        if (pRight > rect.x + 4 && pLeft < rect.x + rect.w - 4) {
+          if (this.player.vy >= 0 && prevY <= rect.y + 14 && this.player.y >= rect.y) {
+            this.player.y = rect.y;
+            this.player.vy = 0;
+            this.player.onGround = true;
+            landedOnSurface = true;
+            if (!obs.cleared) {
+              this._awardClear(obs);
+            }
+            break;
+          }
+        }
+      }
+
+      // Check main floor
+      if (!landedOnSurface) {
+        if (this.player.y >= groundLevel) {
+          this.player.y = groundLevel;
+          this.player.vy = 0;
+          this.player.onGround = true;
+        } else {
+          // If walked off a platform edge, start falling
+          this.player.onGround = false;
+        }
+      }
+
+      // Consume buffered actions right on landing
+      this._tryConsumeJump();
+      this._tryConsumeSlide();
+
+      // Slide timer & sparks
+      if (this.player.sliding) {
+        if (!this.keys.down && !this.slideHoldTouch) {
+          this.player.slideTimer -= dt;
+        } else {
+          this.player.slideTimer = Math.max(this.player.slideTimer, 0.14);
+        }
+        if (Math.random() < 0.45) {
+          this.renderer.spawnParticles(this.player.x - 16, this.player.y - 2, "#ff2e97", 1, 120);
+        }
+        if (this.player.slideTimer <= 0 || !this.player.onGround) {
+          this.player.sliding = false;
+        }
+      }
+
+      // Afterimages during jumps/fast action
+      this.player.afterimageTimer -= dt;
+      if ((!this.player.onGround || this.player.sliding) && this.player.afterimageTimer <= 0) {
+        this.renderer.addAfterimage(this.player);
+        this.player.afterimageTimer = 0.045;
+      }
+
+      // Player hitbox for hazard collision
+      const pBox = this.player.sliding
+        ? { x: this.player.x - 26, y: this.player.y - 36, w: 52, h: 36 }
+        : { x: this.player.x - 18, y: this.player.y - 80, w: 36, h: 80 };
+
+      // Check hazard collisions & clears
+      for (let i = 0; i < this.level.obstacles.length; i++) {
+        const obs = this.level.obstacles[i];
+        if (obs.type === "platform") continue;
+
+        const rect = BeatLevels.computeObstacleRect(obs, this.songTime, beatState.dist);
+
+        // Forgiveness margin of 4px on obstacle hitbox
+        const oBox = {
+          x: rect.x + 4,
+          y: rect.y + 4,
+          w: Math.max(8, rect.w - 8),
+          h: Math.max(8, rect.h - 8),
+        };
+
+        if (!obs.hit && this._aabb(pBox, oBox)) {
+          obs.hit = true;
+          obs.cleared = true;
+          if (this.player.invulnTimer <= 0) {
+            this._onPlayerHit();
+            if (this.state !== STATES.PLAYING) return;
+          }
+        } else if (!obs.cleared && !obs.hit && rect.x + rect.w < this.player.x - 24) {
+          this._awardClear(obs);
+        }
+      }
+
+      // Determine active tutorial or tempo alert banner
+      const activeHint = this._getActiveHint(beatState.beat);
+
+      this.renderer.updateEffects(dt);
+      this.renderer.render({
+        level: this.level,
+        songTime: this.songTime,
+        beatState,
+        player: this.player,
+        obstacles: this.level.obstacles,
+        isBossPhase: beatState.isBoss,
+        activeHint,
+      });
+
+      this._updateHud(beatState);
+
+      // Check level completion at finish line
+      if (beatState.beat >= this.level.timeline.totalBeats) {
+        this._handleLevelFinish();
+      }
+    }
+
+    _getActiveHint(currentBeat) {
+      if (this.tempoAlertTimer > 0 && this.tempoAlertText) {
+        return this.tempoAlertText;
+      }
+      for (let i = 0; i < this.level.tutorials.length; i++) {
+        const t = this.level.tutorials[i];
+        if (currentBeat >= t.startBeat && currentBeat <= t.endBeat) {
+          return t.text;
+        }
+      }
+      for (let i = 0; i < this.level.obstacles.length; i++) {
+        const obs = this.level.obstacles[i];
+        if (obs.hint && currentBeat >= obs.beat - 5.5 && currentBeat <= obs.beat + 0.8) {
+          return obs.hint;
+        }
+      }
+      return null;
+    }
+
+    _aabb(a, b) {
+      return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+    }
+
+    _onPlayerHit() {
+      this.hp = Math.max(0, this.hp - 1);
+      this.combo = 0;
+      this.player.invulnTimer = 1.05;
+      this.dom.beatTimingLabel.textContent = "MISS!";
+      this.dom.beatTimingLabel.style.color = "#ff3b5c";
+
+      this.audio.playHit();
+      this.renderer.triggerShake(14, 0.28);
+      this.renderer.spawnParticles(this.player.x, this.player.y - 36, "#ff3b5c", 22, 320);
+      this.renderer.addPopup(this.player.x, this.player.y - 96, "HIT! -1 SHIELD", "#ff3b5c");
+
+      if (this.hp <= 0) {
+        this._triggerGameOver("Your cyber-shield was depleted.");
+      }
+    }
+
     _updateHud() {}
-    _loop(now) { requestAnimationFrame((ts) => this._loop(ts)); }
+    _handleLevelFinish() {}
+    _triggerGameOver() {}
   }
   window.addEventListener("DOMContentLoaded", () => { global.beatRunnerGame = new BeatRunnerGame(); });
 })(window);
