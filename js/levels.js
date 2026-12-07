@@ -313,6 +313,113 @@
   }
 
   // ================= LEVEL 4: ULTIMATE BEAT MASTER =================
+  function buildLevel4() {
+    const totalBeats = 178;
+    const timeline = buildTimeline(
+      [
+        { startBeat: 0, bpm: 144, speed: 580, label: "PHASE 1 · 144 BPM OVERDRIVE", isBoss: false },
+        { startBeat: 36, bpm: 162, speed: 650, label: "TEMPO SHIFT! 162 BPM HYPER", isBoss: false },
+        { startBeat: 72, bpm: 128, speed: 520, label: "TEMPO DROP! 128 BPM SYNCOPATION", isBoss: false },
+        { startBeat: 102, bpm: 172, speed: 690, label: "FINAL BOSS: BEAT OVERLORD · 172 BPM", isBoss: true },
+      ],
+      totalBeats
+    );
+
+    const chart = [
+      // Phase 1: 144 BPM Overdrive
+      { beat: 6, type: "low", hint: "ULTIMATE CHALLENGE: STAY ON THE BEAT!" },
+      { beat: 8.5, type: "high" },
+      { beat: 11, type: "low" },
+      { beat: 13.5, type: "low" },
+      { beat: 16, type: "moving_high", amp: 36 },
+      { beat: 19, type: "platform", width: 210, yOffset: -92, amp: 16 },
+      { beat: 25, type: "moving_surge" },
+      { beat: 28, type: "high" },
+      { beat: 30.5, type: "low" },
+      { beat: 33, type: "high" },
+
+      // Phase 2: 162 BPM Hyper Shift
+      { beat: 39, type: "low", hint: "TEMPO ACCELERATED!" },
+      { beat: 41.5, type: "high" },
+      { beat: 44, type: "low" },
+      { beat: 46.5, type: "high" },
+      { beat: 49, type: "moving_low", amp: 44 },
+      { beat: 52, type: "low" },
+      { beat: 54.5, type: "low" },
+      { beat: 57, type: "high" },
+      { beat: 60, type: "platform", width: 220, yOffset: -94, amp: 20 },
+      { beat: 66, type: "moving_surge" },
+      { beat: 69, type: "high" },
+
+      // Phase 3: 128 BPM Half-Time Syncopation (tricky timing!)
+      { beat: 75, type: "moving_low", amp: 40, hint: "TEMPO DROP! RE-CALIBRATE RHYTHM!" },
+      { beat: 78, type: "high" },
+      { beat: 80, type: "low" },
+      { beat: 82.5, type: "high" },
+      { beat: 85, type: "moving_surge" },
+      { beat: 88, type: "low" },
+      { beat: 90.5, type: "low" },
+      { beat: 93, type: "moving_high", amp: 35 },
+      { beat: 96, type: "high" },
+      { beat: 99, type: "low" },
+
+      // Phase 4: FINAL BOSS — BEAT OVERLORD (172 BPM)
+      { beat: 106, type: "boss_low", hint: "BOSS: BEAT OVERLORD ENGAGED!" },
+      { beat: 108.5, type: "boss_high" },
+      { beat: 111, type: "boss_low" },
+      { beat: 113.5, type: "boss_high" },
+      { beat: 116, type: "boss_low" },
+      { beat: 118.5, type: "boss_low" },
+      { beat: 121.5, type: "boss_high" },
+      { beat: 124, type: "boss_high" },
+      { beat: 127, type: "moving_surge" },
+      { beat: 130, type: "boss_low" },
+      { beat: 132.5, type: "boss_high" },
+      { beat: 135, type: "boss_low" },
+      { beat: 137.5, type: "boss_high" },
+      { beat: 140, type: "platform", width: 210, yOffset: -92, amp: 18 },
+      { beat: 146, type: "boss_high" },
+      { beat: 149, type: "boss_low" },
+      { beat: 151.5, type: "boss_high" },
+      { beat: 154, type: "boss_low" },
+      { beat: 156.5, type: "boss_low" },
+      { beat: 159.5, type: "boss_high" },
+      { beat: 162, type: "boss_low" },
+      { beat: 164.5, type: "boss_high" },
+      { beat: 167, type: "boss_low" },
+      { beat: 169.5, type: "boss_high" },
+      { beat: 172, type: "boss_low", hint: "FINAL BEAT BARRAGE — SURVIVE!" },
+    ];
+
+    return {
+      id: 4,
+      name: "Ultimate Beat Master",
+      subtitle: "Dynamic Tempo Shifts & Boss Challenge",
+      difficulty: "MASTER",
+      description: "Combines all hazard types, shifting BPMs (144→162→128→172), and the final Beat Overlord boss barrage.",
+      maxHp: 3,
+      strictTimer: true,
+      targetScore: 0,
+      perfectWindow: 0.11,
+      goodWindow: 0.185,
+      palette: {
+        skyTop: "#1f0411",
+        skyBottom: "#4a0a1e",
+        accent: "#ff3b5c",
+        secondary: "#ffd447",
+        grid: "rgba(255, 59, 92, 0.28)",
+      },
+      timeline,
+      tutorials: [],
+      obstacles: createObstacles(chart, timeline),
+    };
+  }
+
+  /**
+   * Computes exact world-space rectangle and visual properties for an obstacle
+   * at the given songTime and cumulative scroll distance.
+   * Shared by both renderer and physics/collision for 100% accuracy.
+   */
   function computeObstacleRect(obs, songTime, currentDist) {
     let baseX = HIT_X + (obs.targetDist - currentDist);
     const distFromPlayer = baseX - PLAYER_X;
