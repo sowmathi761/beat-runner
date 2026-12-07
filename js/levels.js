@@ -1,0 +1,219 @@
+(function (global) {
+  "use strict";
+
+  const PLAYER_X = 200;
+  const HIT_X = 330;
+  const GROUND_Y = 560;
+
+  /**
+   * Builds helper conversion tables for piecewise-constant BPM/speed segments
+   * so obstacles always land at HIT_X on the exact beat even across tempo shifts.
+   */
+  function buildTimeline(segments, totalBeats) {
+    const compiled = [];
+    let cumTime = 0;
+    let cumDist = 0;
+
+    for (let i = 0; i < segments.length; i++) {
+      const seg = segments[i];
+      const nextStart = i + 1 < segments.length ? segments[i + 1].startBeat : totalBeats + 16;
+      const beatSpan = Math.max(0, nextStart - seg.startBeat);
+      const secPerBeat = 60 / seg.bpm;
+      const dur = beatSpan * secPerBeat;
+
+      compiled.push({
+        startBeat: seg.startBeat,
+        endBeat: nextStart,
+        bpm: seg.bpm,
+        speed: seg.speed,
+        label: seg.label || null,
+        isBoss: Boolean(seg.isBoss),
+        startTime: cumTime,
+        endTime: cumTime + dur,
+        startDist: cumDist,
+        endDist: cumDist + dur * seg.speed,
+        secPerBeat,
+      });
+
+      cumTime += dur;
+      cumDist += dur * seg.speed;
+    }
+
+    function beatToTime(beat) {
+      for (let i = 0; i < compiled.length; i++) {
+        const s = compiled[i];
+        if (beat <= s.endBeat || i === compiled.length - 1) {
+          return s.startTime + (beat - s.startBeat) * s.secPerBeat;
+        }
+      }
+      return 0;
+    }
+
+    function getStateAtTime(t) {
+      for (let i = 0; i < compiled.length; i++) {
+        const s = compiled[i];
+        if (t <= s.endTime || i === compiled.length - 1) {
+          const dt = Math.max(0, t - s.startTime);
+          return {
+            beat: s.startBeat + dt / s.secPerBeat,
+            dist: s.startDist + dt * s.speed,
+            bpm: s.bpm,
+            speed: s.speed,
+            label: s.label,
+            isBoss: s.isBoss,
+            segmentIndex: i,
+          };
+        }
+      }
+      return { beat: 0, dist: 0, bpm: 120, speed: 450, label: null, isBoss: false, segmentIndex: 0 };
+    }
+
+    function distAtBeat(beat) {
+      const t = beatToTime(beat);
+      return getStateAtTime(t).dist;
+    }
+
+    const totalDuration = beatToTime(totalBeats);
+    return {
+      segments: compiled,
+      totalBeats,
+      totalDuration,
+      beatToTime,
+      getStateAtTime,
+      distAtBeat,
+    };
+  }
+
+  function createObstacles(rawList, timeline) {
+    return rawList.map((item, idx) => {
+      const targetTime = timeline.beatToTime(item.beat);
+      const targetDist = timeline.distAtBeat(item.beat);
+      return {
+        id: idx,
+        beat: item.beat,
+        targetTime,
+        targetDist,
+        type: item.type, // 'low' | 'high' | 'moving_low' | 'moving_high' | 'moving_surge' | 'platform' | 'boss_low' | 'boss_high'
+        width: item.width || (item.type === "platform" ? 210 : item.type === "high" || item.type === "moving_high" || item.type === "boss_high" ? 64 : 42),
+        height: item.height || (item.type === "platform" ? 18 : item.type === "low" || item.type === "moving_low" || item.type === "boss_low" ? 54 : 96),
+        yOffset: item.yOffset || 0,
+        amp: item.amp || 0,
+        freq: item.freq || 2,
+        hint: item.hint || null,
+        cleared: false,
+        hit: false,
+        judged: false,
+      };
+    });
+  }
+
+  // ================= LEVEL 1: RHYTHM TRAINING =================
+  function buildLevel1() {
+    const totalBeats = 76;
+    const timeline = buildTimeline(
+      [{ startBeat: 0, bpm: 100, speed: 380 }],
+      totalBeats
+    );
+
+    const chart = [
+      // Gentle intro with clear visual instructions
+      { beat: 8, type: "low", hint: "PRESS SPACE / ↑ ON THE BEAT TO JUMP" },
+      { beat: 14, type: "low", hint: "WATCH THE BEAT RING AT YOUR RUNNER!" },
+      { beat: 20, type: "high", hint: "PRESS ↓ ON THE BEAT TO SLIDE UNDER" },
+      { beat: 26, type: "high", hint: "SLIDE LOW UNDER PLASMA GATES" },
+      { beat: 32, type: "low", hint: "NICE! NOW ALTERNATE JUMP & SLIDE" },
+      { beat: 37, type: "high" },
+      { beat: 42, type: "low" },
+      { beat: 47, type: "high" },
+      { beat: 52, type: "low", hint: "PERFECT TIMING = +20 BONUS POINTS!" },
+      { beat: 56, type: "low" },
+      { beat: 60, type: "high" },
+      { beat: 64, type: "low" },
+      { beat: 68, type: "high" },
+      { beat: 72, type: "low", hint: "FINISH LINE AHEAD!" },
+    ];
+
+    const tutorials = [
+      { startBeat: 0.5, endBeat: 6.5, text: "WELCOME TO TRAINING! LISTEN TO THE 100 BPM PULSE." },
+    ];
+
+    return {
+      id: 1,
+      name: "Rhythm Training",
+      subtitle: "Learn Beat Timing, Jumps & Slides",
+      difficulty: "EASY",
+      description: "Slow-moving neon obstacles with on-screen timing prompts and forgiving health. Master the beat ring!",
+      maxHp: 4,
+      strictTimer: false,
+      targetScore: 0,
+      perfectWindow: 0.145,
+      goodWindow: 0.24,
+      palette: {
+        skyTop: "#070b24",
+        skyBottom: "#141f4d",
+        accent: "#00f5ff",
+        secondary: "#32ff9a",
+        grid: "rgba(0, 245, 255, 0.22)",
+      },
+      timeline,
+      tutorials,
+      obstacles: createObstacles(chart, timeline),
+    };
+  }
+
+  // ================= LEVEL 2: BEAT CHALLENGE =================
+  function computeObstacleRect(obs, songTime, currentDist) {
+    let baseX = HIT_X + (obs.targetDist - currentDist);
+    const distFromPlayer = baseX - PLAYER_X;
+
+    // Horizontal surge motion for moving_surge blockers: oscillates ahead/behind but settles at HIT_X
+    if (obs.type === "moving_surge") {
+      const distFromHit = baseX - HIT_X;
+      const surge = Math.sin(distFromHit / 95) * Math.min(46, Math.abs(distFromHit) * 0.22);
+      baseX += surge;
+    }
+
+    const x = baseX - obs.width / 2;
+    let y;
+
+    if (obs.type === "low" || obs.type === "boss_low" || obs.type === "moving_surge") {
+      y = GROUND_Y - obs.height;
+    } else if (obs.type === "high" || obs.type === "boss_high") {
+      // Bottom sits 48px above ground: standing player (80px) hits it, sliding player (36px) clears it
+      y = GROUND_Y - 48 - obs.height;
+    } else if (obs.type === "moving_low") {
+      // Bobs vertically; settles cleanly on the ground as it passes PLAYER_X
+      const bob = Math.abs(Math.sin(distFromPlayer / 145)) * (obs.amp || 36);
+      y = GROUND_Y - obs.height - bob;
+    } else if (obs.type === "moving_high") {
+      // Hover drone sweeping down to slide-clearance height as it passes PLAYER_X
+      const bob = Math.abs(Math.sin(distFromPlayer / 145)) * (obs.amp || 32);
+      y = GROUND_Y - 48 - obs.height - bob;
+    } else if (obs.type === "platform") {
+      const hover = Math.sin(songTime * 3.2 + obs.beat) * (obs.amp || 14);
+      y = GROUND_Y + (obs.yOffset || -90) + hover;
+    } else {
+      y = GROUND_Y - obs.height;
+    }
+
+    return {
+      x,
+      y,
+      w: obs.width,
+      h: obs.height,
+      centerX: baseX,
+    };
+  }
+
+  function getLevels() {
+    return [buildLevel1(), buildLevel2(), buildLevel3(), buildLevel4()];
+  }
+
+  global.BeatLevels = {
+    PLAYER_X,
+    HIT_X,
+    GROUND_Y,
+    getLevels,
+    computeObstacleRect,
+  };
+})(window);
