@@ -799,8 +799,64 @@
       this.dom.hudHealthText.textContent = `${this.hp}/${this.level.maxHp}`;
     }
 
-    _handleLevelFinish() {}
-    _triggerGameOver() {}
+    _handleLevelFinish() {
+      // Level 3 requires achieving target score
+      if (this.level.targetScore > 0 && this.score < this.level.targetScore) {
+        this._triggerGameOver(
+          `Score ${this.score} fell short of the ${this.level.targetScore}-point target! Build combos and hit Perfects.`
+        );
+        return;
+      }
+
+      // Save progression
+      const prevBest = this.saveData.bestScores[this.level.id] || 0;
+      if (this.score > prevBest) {
+        this.saveData.bestScores[this.level.id] = this.score;
+      }
+      if (this.level.id < 4 && this.saveData.unlockedLevel <= this.level.id) {
+        this.saveData.unlockedLevel = this.level.id + 1;
+      }
+      this._writeSave();
+      this.audio.playVictory();
+
+      if (this.level.id === 4) {
+        const totalBest = Object.values(this.saveData.bestScores).reduce((sum, v) => sum + v, 0);
+        this.dom.victoryScore.textContent = this.score;
+        this.dom.victoryTotal.textContent = totalBest;
+        this.dom.victoryCombo.textContent = `x${this.maxCombo}`;
+        this.dom.victoryPerfects.textContent = this.perfectCount;
+        this._setState(STATES.VICTORY);
+        return;
+      }
+
+      const totalHazards = this.level.obstacles.filter((o) => o.type !== "platform").length;
+      const ratio = totalHazards > 0 ? this.perfectCount / totalHazards : 0;
+      const rank = ratio >= 0.65 ? "S" : ratio >= 0.4 ? "A" : ratio >= 0.2 ? "B" : "C";
+
+      this.dom.completeTitle.textContent = `LEVEL ${this.level.id} COMPLETE!`;
+      this.dom.completeDesc.textContent = `Sector 0${this.level.id + 1} (${this.levels[this.level.id].name}) unlocked!`;
+      this.dom.completeScore.textContent = this.score;
+      this.dom.completeCombo.textContent = `x${this.maxCombo}`;
+      this.dom.completePerfects.textContent = this.perfectCount;
+      this.dom.completeRank.textContent = rank;
+      this._setState(STATES.LEVEL_COMPLETE);
+    }
+
+    _triggerGameOver(reason) {
+      this.audio.playGameOver();
+      const beatState = this.level.timeline.getStateAtTime(this.songTime);
+      const pct = Math.min(100, Math.round((beatState.beat / this.level.timeline.totalBeats) * 100));
+
+      this.dom.gameoverReason.textContent = reason;
+      this.dom.gameoverScore.textContent = this.score;
+      this.dom.gameoverProgress.textContent = `${pct}%`;
+      this.dom.gameoverCombo.textContent = `x${this.maxCombo}`;
+      this.dom.gameoverPerfects.textContent = this.perfectCount;
+      this._setState(STATES.GAME_OVER);
+    }
   }
-  window.addEventListener("DOMContentLoaded", () => { global.beatRunnerGame = new BeatRunnerGame(); });
+
+  window.addEventListener("DOMContentLoaded", () => {
+    global.beatRunnerGame = new BeatRunnerGame();
+  });
 })(window);
