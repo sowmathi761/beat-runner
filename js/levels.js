@@ -228,6 +228,91 @@
   }
 
   // ================= LEVEL 3: RHYTHM RUSH =================
+  function buildLevel3() {
+    const totalBeats = 140;
+    const timeline = buildTimeline(
+      [{ startBeat: 0, bpm: 136, speed: 550 }],
+      totalBeats
+    );
+
+    const chart = [
+      { beat: 6, type: "low", hint: "RHYTHM RUSH! HIT 450+ PTS TO CLEAR!" },
+      { beat: 8.5, type: "low" }, // consecutive jumps
+      { beat: 11, type: "high" },
+      { beat: 13.5, type: "high" }, // consecutive slides
+
+      // Moving platform sequence 1
+      { beat: 18, type: "platform", width: 220, yOffset: -90, amp: 14, hint: "HOVER PLATFORM: RIDE & JUMP!" },
+      { beat: 23, type: "high" },
+      { beat: 26, type: "low" },
+      { beat: 28.5, type: "high" },
+      { beat: 31, type: "low" },
+
+      // Unpredictable combo bursts
+      { beat: 35, type: "moving_low", amp: 42 },
+      { beat: 37.5, type: "high" },
+      { beat: 40, type: "moving_surge" },
+      { beat: 43, type: "low" },
+      { beat: 45.5, type: "low" },
+      { beat: 48, type: "high" },
+
+      // Moving platform + aerial hazard
+      { beat: 53, type: "platform", width: 230, yOffset: -96, amp: 18 },
+      { beat: 59, type: "moving_high", amp: 34 },
+      { beat: 62, type: "low" },
+      { beat: 64.5, type: "high" },
+      { beat: 67, type: "low" },
+      { beat: 69.5, type: "high" },
+      { beat: 72, type: "moving_low", amp: 42 },
+
+      // Rapid combo rush
+      { beat: 77, type: "low" },
+      { beat: 79.5, type: "low" },
+      { beat: 82, type: "high" },
+      { beat: 84.5, type: "low" },
+      { beat: 87, type: "moving_surge" },
+      { beat: 91, type: "platform", width: 220, yOffset: -90, amp: 16 },
+      { beat: 97, type: "high" },
+      { beat: 99.5, type: "high" },
+      { beat: 102, type: "low" },
+      { beat: 105, type: "moving_high", amp: 36 },
+      { beat: 108, type: "low" },
+      { beat: 110.5, type: "high" },
+      { beat: 113, type: "low" },
+      { beat: 115.5, type: "low" },
+      { beat: 118.5, type: "moving_surge" },
+      { beat: 122, type: "high" },
+      { beat: 125, type: "low" },
+      { beat: 128, type: "high" },
+      { beat: 131, type: "low" },
+      { beat: 134, type: "high" },
+    ];
+
+    return {
+      id: 3,
+      name: "Rhythm Rush",
+      subtitle: "Combos, Consecutive Hazards & Platforms",
+      difficulty: "HARD",
+      description: "High-speed 136 BPM track with moving hover-platforms, consecutive jumps/slides, and a 450-point target score.",
+      maxHp: 3,
+      strictTimer: true,
+      targetScore: 450,
+      perfectWindow: 0.115,
+      goodWindow: 0.195,
+      palette: {
+        skyTop: "#1a0621",
+        skyBottom: "#420d3b",
+        accent: "#ff2e97",
+        secondary: "#ffd447",
+        grid: "rgba(255, 46, 151, 0.25)",
+      },
+      timeline,
+      tutorials: [],
+      obstacles: createObstacles(chart, timeline),
+    };
+  }
+
+  // ================= LEVEL 4: ULTIMATE BEAT MASTER =================
   function computeObstacleRect(obs, songTime, currentDist) {
     let baseX = HIT_X + (obs.targetDist - currentDist);
     const distFromPlayer = baseX - PLAYER_X;
